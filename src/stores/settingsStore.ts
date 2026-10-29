@@ -187,6 +187,8 @@ const settingUpdaters: {
     }
   },
   overlay_style: (value) => commands.changeOverlayStyleSetting(value as string),
+  always_show_overlay: (value) =>
+    commands.changeAlwaysShowOverlaySetting(value as boolean),
   vad_enabled: (value) => commands.changeVadEnabledSetting(value as boolean),
   long_form_chunking: (value) =>
     commands.changeLongFormChunkingSetting(value as boolean),

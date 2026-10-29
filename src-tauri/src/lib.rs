@@ -396,6 +396,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
+    if settings.always_show_overlay && settings.overlay_style != settings::OverlayStyle::None {
+        overlay::show_idle_overlay(app_handle);
+    }
 }
 
 #[tauri::command]
@@ -705,6 +708,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_spoken_languages_setting,
             shortcut::change_overlay_position_setting,
             shortcut::change_overlay_style_setting,
+            shortcut::change_always_show_overlay_setting,
             shortcut::change_debug_mode_setting,
             shortcut::change_word_correction_threshold_setting,
             shortcut::change_extra_recording_buffer_setting,
@@ -761,6 +765,9 @@ pub fn run(cli_args: CliArgs) {
             show_main_window_command,
             is_no_tray_flag_set,
             commands::cancel_operation,
+            commands::toggle_recording,
+            commands::save_overlay_position,
+            commands::reset_overlay_position,
             commands::is_portable,
             commands::is_update_checks_locked,
             commands::get_app_dir_path,
