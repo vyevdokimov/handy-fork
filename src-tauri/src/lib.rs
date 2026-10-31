@@ -766,6 +766,7 @@ pub fn run(cli_args: CliArgs) {
             is_no_tray_flag_set,
             commands::cancel_operation,
             commands::toggle_recording,
+            commands::set_overlay_position,
             commands::save_overlay_position,
             commands::reset_overlay_position,
             commands::is_portable,
