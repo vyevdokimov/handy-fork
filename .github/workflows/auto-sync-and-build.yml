@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   sync-and-rebase:
@@ -28,7 +29,7 @@ jobs:
         with:
           fetch-depth: 0
           ref: feat/clickable-draggable-overlay
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
 
       - name: Configure Git
         run: |
@@ -47,18 +48,63 @@ jobs:
           # Проверяем, сколько коммитов из официального upstream/main ещё не вошли в нашу ветку
           BEHIND_COUNT=$(git rev-list --count feat/clickable-draggable-overlay..upstream/main)
           echo "Commits behind upstream: $BEHIND_COUNT"
-          
+
           if [ "$BEHIND_COUNT" -gt 0 ]; then
-            echo "has_changes=true" >> "$GITHUB_OUTPUT"
             git checkout feat/clickable-draggable-overlay
-            git rebase upstream/main
-            git push --force-with-lease origin feat/clickable-draggable-overlay
+            if git rebase upstream/main; then
+              git push --force-with-lease origin feat/clickable-draggable-overlay
+              echo "has_changes=true" >> "$GITHUB_OUTPUT"
+              echo "rebase_conflict=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::Rebase conflict with upstream/main ($BEHIND_COUNT commits behind). Manual rebase required."
+              git rebase --abort || true
+              echo "has_changes=false" >> "$GITHUB_OUTPUT"
+              echo "rebase_conflict=true" >> "$GITHUB_OUTPUT"
+            fi
           elif [ "${{ inputs.force_build }}" = "true" ]; then
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
+            echo "rebase_conflict=false" >> "$GITHUB_OUTPUT"
             echo "Forced build triggered."
           else
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "rebase_conflict=false" >> "$GITHUB_OUTPUT"
             echo "Fork is up to date, skipping build."
+          fi
+
+      - name: Manage rebase conflict issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REBASE_CONFLICT: ${{ steps.check.outputs.rebase_conflict }}
+          ISSUE_TITLE: "Auto-sync: rebase conflict with upstream/main"
+        run: |
+          EXISTING_ISSUE=$(gh issue list --state open --search "in:title \"$ISSUE_TITLE\"" --json number --jq '.[0].number // empty')
+
+          if [ "$REBASE_CONFLICT" = "true" ]; then
+            if [ -z "$EXISTING_ISSUE" ]; then
+              gh issue create \
+                --title "$ISSUE_TITLE" \
+                --body "$(cat <<EOF
+          Automatic rebase of \`feat/clickable-draggable-overlay\` onto \`upstream/main\` encountered merge conflicts.
+
+          Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+
+          To resolve locally:
+          \`\`\`bash
+          git fetch upstream main
+          git checkout feat/clickable-draggable-overlay
+          git rebase upstream/main
+          # resolve conflicts, then:
+          git push --force-with-lease origin feat/clickable-draggable-overlay
+          \`\`\`
+
+          This issue will be closed automatically on the next successful sync.
+          EOF
+          )"
+            else
+              echo "Conflict issue #$EXISTING_ISSUE already open; skipping duplicate notification."
+            fi
+          elif [ -n "$EXISTING_ISSUE" ]; then
+            gh issue close "$EXISTING_ISSUE" --comment "Resolved: branch is now synced with \`upstream/main\`."
           fi
 
   build-windows:
