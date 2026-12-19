@@ -396,7 +396,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
-    if settings.always_show_overlay && settings.overlay_style != settings::OverlayStyle::None {
+    let current_settings = settings::get_settings(app_handle);
+    if current_settings.always_show_overlay
+        && current_settings.overlay_style != settings::OverlayStyle::None
+    {
         overlay::show_idle_overlay(app_handle);
     }
 }
